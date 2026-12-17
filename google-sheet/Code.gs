@@ -1,26 +1,114 @@
 /**
- * مبادرة نبض الجهاز: يستقبل الإجابات من الموقع ويكتبها في هذا الملف.
- * شغّل setup مرة واحدة، ثم انشر السكربت تطبيق ويب. الخطوات في README.md.
+ * مبادرة نبض الموظف: الأسئلة الستة المعتمدة من المدير.
+ * الردود تُحفظ بالكلمات. التحليل الرقمي في ورقة مستقلة.
+ * تشغيل setup يمسح محتوى أوراق الردود والتحليل، ويمسح بيانات الأوراق القديمة.
+ * لا يمس أوراقًا أخرى ولا يغيّر رمز الربط الحالي.
  */
-var MIN_GROUP = 10; // لا تُعرض نتيجة لمجموعة أقل من ذلك
-var HEAD = ['الدورة', 'س١ الرعاية', 'س٢ المساندة', 'س٣ الهمّ المالي', 'س٤ التقدير', 'س٥ التوصية', 'ما يعوق الإنجاز', 'مكان العمل'];
+var MIN_GROUP = 10;
+var CYCLE = '2026-12-manager';
+var HEAD = [
+  'الدورة',
+  'س١ عدالة واحترام الرئيس المباشر',
+  'س٢ الاستماع للآراء والمشكلات',
+  'س٣ تقدير الجهود والمساهمات',
+  'س٤ بيئة العمل',
+  'س٥ الرضا الوظيفي',
+  'س٦ الرغبة في الاستمرار'
+];
+var ANALYSIS_HEAD = [
+  'السؤال', 'المقياس المختار', 'متوسط الإجابة (١–٥)', 'المؤشر (٠–١٠٠)',
+  'إيجابي %', 'محايد %', 'سلبي %', 'عدد الإجابات'
+];
+var METRICS = ['متوسط الإجابة (١–٥)', 'المؤشر (٠–١٠٠)', 'نسبة الإجابات الإيجابية'];
 
 function setup() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  sheet_(ss, 'الردود', HEAD);
-  sheet_(ss, 'التعليقات', ['الدورة', 'التعليق']);
-  sheet_(ss, 'النتائج', ['الدورة', 'المجموعة', 'عدد الردود', 'مؤشر النبض من ١٠٠', 'مؤشر التوصية', 'أكثر ما يعوق الإنجاز']);
-  var props = PropertiesService.getScriptProperties();
-  if (!props.getProperty('TOKEN')) props.setProperty('TOKEN', (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''));
-  Logger.log('NABD_TOKEN = ' + props.getProperty('TOKEN'));
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    resetSheet_(ss, 'الردود', HEAD);
+    formatResponses();
+    prepareAnalysis_(ss);
+    clearLegacySheet_(ss, 'التعليقات');
+    clearLegacySheet_(ss, 'النتائج');
+    var props = PropertiesService.getScriptProperties();
+    if (!props.getProperty('TOKEN')) props.setProperty('TOKEN', (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''));
+    Logger.log('NABD_TOKEN = ' + props.getProperty('TOKEN'));
+  } finally {
+    lock.releaseLock();
+  }
 }
 
-function sheet_(ss, name, head) {
+function clearLegacySheet_(ss, name) {
+  var sh = ss.getSheetByName(name);
+  if (sh) sh.clearContents();
+}
+
+function resetSheet_(ss, name, head) {
   var sh = ss.getSheetByName(name) || ss.insertSheet(name);
+  sh.clearContents();
   sh.setRightToLeft(true);
-  sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold').setBackground('#f0d9a4');
+  sh.setHiddenGridlines(true);
+  sh.getRange(1, 1, 1, head.length).setValues([head])
+    .setFontWeight('bold').setBackground('#202a36').setFontColor('#f4d58d')
+    .setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true);
+  sh.setRowHeight(1, 48);
   sh.setFrozenRows(1);
+  if (name === 'الردود') {
+    sh.setFrozenColumns(1);
+    sh.setColumnWidth(1, 125);
+    for (var c = 2; c <= head.length; c++) sh.setColumnWidth(c, 250);
+    sh.getRange(2, 1, Math.max(1, sh.getMaxRows() - 1), head.length)
+      .setVerticalAlignment('middle').setHorizontalAlignment('center').setWrap(true);
+    sh.getRange(1, 1, sh.getMaxRows(), head.length).applyRowBanding(SpreadsheetApp.BandingTheme.BLUE, true, false);
+    var answerRange = sh.getRange(2, 2, sh.getMaxRows() - 1, head.length - 1);
+    var answerColors = [
+      ['أوافق بشدة', '#d9ead3', '#274e13'], ['أوافق', '#eaf3e4', '#38761d'],
+      ['محايد', '#fff2cc', '#7f6000'], ['لا أوافق', '#fce5cd', '#783f04'],
+      ['لا أوافق بشدة', '#f4cccc', '#990000']
+    ];
+    sh.setConditionalFormatRules(answerColors.map(function (item) {
+      return SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(item[0])
+        .setBackground(item[1]).setFontColor(item[2]).setRanges([answerRange]).build();
+    }));
+  }
   return sh;
+}
+
+function prepareAnalysis_(ss) {
+  var sh = ss.getSheetByName('تحليل البيانات') || ss.insertSheet('تحليل البيانات');
+  sh.clear();
+  sh.setHiddenGridlines(true);
+  sh.setRightToLeft(true);
+  sh.getRange('A1:H1').merge().setValue('لوحة تحليل مبادرة نبض الموظف')
+    .setBackground('#17212b').setFontColor('#f4d58d').setFontSize(18).setFontWeight('bold')
+    .setHorizontalAlignment('center').setVerticalAlignment('middle');
+  sh.setRowHeight(1, 48);
+  sh.getRange('A2:H2').merge().setValue('اختر طريقة العرض من الخانة B3. النسب لا تظهر قبل اكتمال ١٠ إجابات.')
+    .setBackground('#263543').setFontColor('#ffffff').setHorizontalAlignment('center');
+  sh.getRange('A3').setValue('طريقة العرض').setFontWeight('bold').setFontColor('#17212b');
+  sh.getRange('B3').setValue(METRICS[1]).setBackground('#fff2cc').setFontWeight('bold');
+  sh.getRange('B3').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(METRICS, true).setAllowInvalid(false).build());
+  sh.getRange('A5:B5').merge().setValue('عدد المشاركين').setBackground('#d9eaf7').setFontWeight('bold').setHorizontalAlignment('center');
+  sh.getRange('C5:D5').merge().setValue('المؤشر العام من ١٠٠').setBackground('#e7dfc4').setFontWeight('bold').setHorizontalAlignment('center');
+  sh.getRange('E5:F5').merge().setValue('الإجابات الإيجابية').setBackground('#d9ead3').setFontWeight('bold').setHorizontalAlignment('center');
+  sh.getRange('G5:H5').merge().setValue('الإجابات السلبية').setBackground('#f4cccc').setFontWeight('bold').setHorizontalAlignment('center');
+  sh.getRange('A6:B6').merge(); sh.getRange('C6:D6').merge(); sh.getRange('E6:F6').merge(); sh.getRange('G6:H6').merge();
+  sh.getRange('A6:H6').setBackground('#f7f8fa').setFontSize(16).setFontWeight('bold').setHorizontalAlignment('center');
+  sh.getRange(8, 1, 1, ANALYSIS_HEAD.length).setValues([ANALYSIS_HEAD])
+    .setBackground('#202a36').setFontColor('#f4d58d').setFontWeight('bold')
+    .setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true);
+  sh.setRowHeight(8, 42);
+  sh.setFrozenRows(8);
+  sh.setColumnWidth(1, 390);
+  for (var c = 2; c <= 8; c++) sh.setColumnWidth(c, c === 2 ? 210 : 145);
+  sh.getRange(9, 1, 6, 8).setWrap(true).setVerticalAlignment('middle');
+  sh.getRange('A18:F18').setValues([['السؤال', 'أوافق بشدة', 'أوافق', 'محايد', 'لا أوافق', 'لا أوافق بشدة']])
+    .setBackground('#34495e').setFontColor('#ffffff').setFontWeight('bold').setWrap(true);
+  sh.getRange('A19:A24').setValues(HEAD.slice(1).map(function (label) { return [label]; }));
+  sh.getRange('B19:F24').setNumberFormat('0%');
+  sh.setTabColor('#d2a64c');
+  sh.getCharts().forEach(function (chart) { sh.removeChart(chart); });
 }
 
 function doPost(e) {
@@ -28,71 +116,120 @@ function doPost(e) {
   try {
     var d = JSON.parse(e.postData.contents);
     var token = PropertiesService.getScriptProperties().getProperty('TOKEN');
-    if (!token || d.token !== token) return json_({ ok: false });
+    if (!token || d.token !== token || d.cycle !== CYCLE) return json_({ ok: false });
+    var allowed = ['أوافق بشدة', 'أوافق', 'محايد', 'لا أوافق', 'لا أوافق بشدة'];
+    if (!Array.isArray(d.answers) || d.answers.length !== 6 ||
+        !d.answers.every(function (answer) { return allowed.indexOf(answer) !== -1; })) {
+      return json_({ ok: false });
+    }
     lock.waitLock(20000);
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
-    insert_(ss.getSheetByName('الردود'), [text_(d.cycle)].concat(d.answers.map(Number), [text_(d.barrier), text_(d.place)]));
-    if (d.comment) insert_(ss.getSheetByName('التعليقات'), [text_(d.cycle), text_(d.comment)]);
-    SpreadsheetApp.flush();
+    var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('الردود');
+    if (!sh) return json_({ ok: false });
+    // صف عشوائي، دون اسم أو وقت أو بيانات جهاز.
+    var at = 2 + Math.floor(Math.random() * Math.max(1, sh.getLastRow()));
+    sh.insertRowBefore(at);
+    sh.getRange(at, 1, 1, HEAD.length).setValues([[CYCLE].concat(d.answers.map(text_))]);
+    styleNewResponse_(sh, at);
     return json_({ ok: true });
   } catch (err) {
     return json_({ ok: false });
   } finally {
-    lock.releaseLock();
+    if (lock.hasLock()) lock.releaseLock();
   }
 }
 
-// بلا وقت، وفي صف عشوائي: فلا يدل ترتيب الصفوف على صاحب الرد، ولا يُربط التعليق بإجاباته.
-function insert_(sh, row) {
-  var at = 2 + Math.floor(Math.random() * sh.getLastRow());
-  sh.insertRowBefore(at);
-  sh.getRange(at, 1, 1, row.length).setValues([row]).setFontWeight('normal').setBackground(null);
+function json_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
 
-// الفاصلة العليا تمنع أن يُقرأ النص معادلة.
-function text_(v) { return v ? "'" + String(v).slice(0, 500) : ''; }
-function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
-
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('نبض الجهاز').addItem('تحديث النتائج', 'updateResults').addToUi();
+  SpreadsheetApp.getUi().createMenu('نبض الموظف')
+    .addItem('تحديث التحليل والرسوم', 'updateResults')
+    .addSeparator().addItem('تطبيق تنسيق الردود', 'formatResponses').addToUi();
+}
+
+function onEdit(e) {
+  if (e && e.range.getSheet().getName() === 'تحليل البيانات' && e.range.getA1Notation() === 'B3') updateResults();
+}
+
+function styleNewResponse_(sh, row) {
+  sh.getRange(row, 1, 1, HEAD.length).setBackground(row % 2 ? '#f5f8fb' : '#ffffff')
+    .setFontColor('#263543').setVerticalAlignment('middle').setHorizontalAlignment('center').setWrap(true);
+  sh.setRowHeight(row, 38);
+}
+
+function formatResponses() {
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('الردود');
+  if (!sh) return;
+  if (sh.getFilter()) sh.getFilter().remove();
+  sh.getRange(1, 1, sh.getMaxRows(), HEAD.length).createFilter();
+  sh.getRange(1, 1, 1, HEAD.length).setBackground('#202a36').setFontColor('#f4d58d').setFontWeight('bold');
+  sh.setFrozenRows(1); sh.setFrozenColumns(1); sh.setHiddenGridlines(true);
 }
 
 function updateResults() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var rows = ss.getSheetByName('الردود').getDataRange().getValues().slice(1).filter(function (r) { return r[0] !== ''; });
-  var out = [];
-  group_(rows, 0).forEach(function (c) {
-    out.push(line_(c.key, 'كل الردود', c.rows));
-    var places = group_(c.rows, 7);
-    // إذا قلّت مجموعة واحدة عن الحد يُحجب التقسيم كله، حتى لا تُستنتج بالطرح من الإجمالي.
-    var safe = places.every(function (p) { return p.rows.length >= MIN_GROUP; });
-    if (safe && places.length > 1) places.forEach(function (p) { out.push(line_(c.key, p.key || 'غير محدد', p.rows)); });
-    else out.push([c.key, 'حسب مكان العمل', 'محجوب', '', '', '']);
+  var sh = ss.getSheetByName('تحليل البيانات');
+  var source = ss.getSheetByName('الردود');
+  if (!sh || !source) return;
+  var score = { 'لا أوافق بشدة': 1, 'لا أوافق': 2, 'محايد': 3, 'أوافق': 4, 'أوافق بشدة': 5 };
+  var rows = source.getDataRange().getValues().slice(1).filter(function (r) {
+    return r[0] === CYCLE && r.slice(1, 7).every(function (answer) { return Object.prototype.hasOwnProperty.call(score, answer); });
   });
-  var sh = ss.getSheetByName('النتائج');
-  if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 6).clearContent();
-  if (out.length) sh.getRange(2, 1, out.length, 6).setValues(out);
+  sh.getRange('A9:H14').clearContent(); sh.getRange('A6:H6').clearContent();
+  sh.getRange('A19:F24').clearContent();
+  sh.getCharts().forEach(function (chart) { sh.removeChart(chart); });
+  if (rows.length < MIN_GROUP) {
+    sh.getRange('A6').setValue('أقل من ' + MIN_GROUP);
+    sh.getRange('C6').setValue('محجوب'); sh.getRange('E6').setValue('محجوب'); sh.getRange('G6').setValue('محجوب');
+    return;
+  }
+  var questionNames = HEAD.slice(1);
+  var detail = [], shares = [], indices = [], positives = [], negatives = [];
+  for (var col = 1; col <= 6; col++) {
+    var counts = [0, 0, 0, 0, 0];
+    rows.forEach(function (r) { counts[5 - score[r[col]]]++; });
+    var avg = rows.reduce(function (sum, r) { return sum + score[r[col]]; }, 0) / rows.length;
+    var favorable = (counts[0] + counts[1]) / rows.length;
+    var neutral = counts[2] / rows.length;
+    var unfavorable = (counts[3] + counts[4]) / rows.length;
+    var index = Math.round((avg - 1) * 25);
+    indices.push(index); positives.push(favorable); negatives.push(unfavorable);
+    shares.push(counts.map(function (count) { return count / rows.length; }));
+    detail.push([questionNames[col - 1], '', Math.round(avg * 100) / 100, index, favorable, neutral, unfavorable, rows.length]);
+  }
+  var overall = Math.round(indices.reduce(function (sum, n) { return sum + n; }, 0) / indices.length);
+  var overallPositive = positives.reduce(function (sum, n) { return sum + n; }, 0) / positives.length;
+  var overallNegative = negatives.reduce(function (sum, n) { return sum + n; }, 0) / negatives.length;
+  sh.getRange('A6').setValue(rows.length); sh.getRange('C6').setValue(overall);
+  sh.getRange('E6').setValue(overallPositive).setNumberFormat('0%'); sh.getRange('G6').setValue(overallNegative).setNumberFormat('0%');
+  sh.getRange('A9:H14').setValues(detail);
+  sh.getRange('C9:C14').setNumberFormat('0.00'); sh.getRange('D9:D14').setNumberFormat('0');
+  sh.getRange('E9:G14').setNumberFormat('0%');
+  sh.getBandings().forEach(function (banding) { banding.remove(); });
+  sh.getRange('A9:H14').applyRowBanding(SpreadsheetApp.BandingTheme.BLUE, false, false);
+  sh.getRange('A19:A24').setValues(questionNames.map(function (label) { return [label]; }));
+  sh.getRange('B19:F24').setValues(shares);
+  var metric = sh.getRange('B3').getValue();
+  var displayValues = detail.map(function (row) {
+    if (metric === METRICS[0]) return [row[2]];
+    if (metric === METRICS[2]) return [row[4]];
+    return [row[3]];
+  });
+  sh.getRange('B9:B14').setValues(displayValues);
+  if (metric === METRICS[2]) sh.getRange('B9:B14').setNumberFormat('0%');
+  else sh.getRange('B9:B14').setNumberFormat(metric === METRICS[0] ? '0.00' : '0');
+  var chart = sh.newChart().setChartType(Charts.ChartType.BAR)
+    .addRange(sh.getRange('A18:F24')).setNumHeaders(1)
+    .setOption('title', 'توزيع الإجابات لكل سؤال')
+    .setOption('isStacked', 'percent').setOption('legend', { position: 'bottom' })
+    .setOption('colors', ['#39765b', '#8fba8b', '#e8c86a', '#e59a5c', '#a94d4d'])
+    .setOption('width', 780).setOption('height', 340)
+    .setPosition(26, 1, 0, 0).build();
+  sh.insertChart(chart);
+  formatResponses();
 }
 
-function group_(rows, col) {
-  var map = {}, list = [];
-  rows.forEach(function (r) {
-    var k = String(r[col]);
-    if (!map[k]) { map[k] = { key: k, rows: [] }; list.push(map[k]); }
-    map[k].rows.push(r);
-  });
-  return list;
-}
-
-function line_(cycle, name, rows) {
-  var n = rows.length;
-  if (n < MIN_GROUP) return [cycle, name, 'أقل من ' + MIN_GROUP, 'محجوب', 'محجوب', 'محجوب'];
-  var pulse = 0, up = 0, down = 0;
-  rows.forEach(function (r) {
-    // كل إجابة من ٠ إلى ١٠٠، والسؤال الثالث معكوس
-    pulse += ((r[1] - 1) + (r[2] - 1) + (5 - r[3]) + (r[4] - 1)) * 25 / 4;
-    if (r[5] >= 9) up++; else if (r[5] <= 6) down++;
-  });
-  var top = group_(rows.filter(function (r) { return r[6] !== ''; }), 6).sort(function (a, b) { return b.rows.length - a.rows.length; })[0];
-  return [cycle, name, n, Math.round(pulse / n), Math.round((up - down) * 100 / n), top ? top.key : ''];
+function text_(value) {
+  return String(value).replace(/[=+\-@]/g, function (match, offset) { return offset === 0 ? "'" + match : match; });
 }

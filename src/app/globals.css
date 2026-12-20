@@ -32,6 +32,8 @@ body { background: #14110d; }
 .nb-head > img { height: clamp(30px, 3.4vw, 42px); width: auto; }
 .nb-dept { display: flex; align-items: center; gap: 10px; max-width: min(62vw, 38ch); font-weight: 700; font-size: .95rem; line-height: 1.5; color: var(--ivory); }
 .nb-dept span { text-wrap: balance; }
+.nb-identity span { display: block; }
+.nb-identity span + span { font-size: .62em; white-space: nowrap; }
 .nb-dept .nb-morale-mark { flex: none; width: clamp(36px, 3.6vw, 46px); height: auto; }
 
 .nb-main { flex: 1; display: grid; align-items: center; padding: 12px clamp(20px, 5vw, 72px) clamp(28px, 5vh, 56px); }
@@ -39,8 +41,12 @@ body { background: #14110d; }
 .nb-cover { width: min(100%, 980px); margin-inline: auto; text-align: center; animation: nb-in .8s cubic-bezier(.2,.7,.2,1) both; }
 .nb-identity { margin: 0 auto clamp(6px, 1.2vh, 14px); max-width: 42ch; font-size: clamp(1.25rem, 2.8vw, 2.3rem); font-weight: 800; line-height: 1.4; text-wrap: balance; color: transparent; background: linear-gradient(105deg, #8a571b 0%, #c48f36 18%, #fff2c7 34%, #a66c20 50%, #ffe7a3 66%, #8a571b 82%, #edc36d 100%); background-size: 300% 100%; background-position: 100% 50%; background-clip: text; -webkit-background-clip: text; animation: nb-gold-sheen 2.8s linear infinite alternate; will-change: background-position; }
 .nb-title { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.9rem, 5vw, 3.8rem); line-height: 1.12; text-wrap: balance; color: var(--hi); }
-.nb-title span { display: block; font-size: .42em; font-weight: 600; color: var(--ivory); line-height: 1.5; }
+.nb-title span { display: block; font-size: .7em; font-weight: 600; color: var(--ivory); line-height: 1.5; }
 .nb-sub { margin: 8px auto 0; max-width: 36ch; font-size: clamp(1rem, 1.8vw, 1.35rem); line-height: 1.55; text-wrap: balance; }
+.nb-promise { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px .5em; margin: clamp(14px, 2.4vh, 26px) auto 0; padding-block: clamp(10px, 1.6vh, 16px); max-width: 900px; border-block: 1px solid rgba(241,210,140,.35); font-family: var(--font-display); font-weight: 700; font-size: clamp(1.3rem, 2.5vw, 1.95rem); line-height: 1.6; }
+.nb-promise span { white-space: nowrap; }
+.nb-promise b { color: var(--hi); font-weight: 800; }
+@media (max-width: 699px) { .nb-promise { flex-direction: column; align-items: center; gap: 0; } }
 .nb-private { width: min(100%, 500px); margin: clamp(12px, 1.8vh, 20px) auto 0; padding: 8px 18px; border: 1px solid rgba(241,210,140,.5); border-radius: 12px; background: rgba(20,17,13,.6); }
 .nb-private strong { display: block; color: var(--hi); font-weight: 800; font-size: clamp(1.05rem, 1.7vw, 1.2rem); }
 .nb-private span { display: block; margin-top: 2px; max-width: 46ch; margin-inline: auto; font-size: .94rem; line-height: 1.65; text-wrap: balance; }

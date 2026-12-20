@@ -81,9 +81,14 @@ export default function Survey() {
       <main className="nb-main">
         {i === -1 && (
           <section className="nb-cover">
-            <p className="nb-identity">المرصد المعنوي لجهاز مستقبل مصر للتنمية المستدامة</p>
+            <p className="nb-identity"><span>المرصد المعنوي</span><span>جهاز مستقبل مصر للتنمية المستدامة</span></p>
             <h1 className="nb-title"><span>مبادرة</span> نبض الموظف</h1>
             <p className="nb-sub">استبيان خاص لموظفي الجهاز</p>
+            <p className="nb-promise">
+              <span>هنا تتكلم <b>بلا اسم</b>،</span>
+              <span>ويُسمع كلامك <b>بلا وسيط</b>،</span>
+              <span>ويُنفَّذ <b>بلا تأخير</b>.</span>
+            </p>
             <div className="nb-private">
               <strong>بدون بيانات شخصية</strong>
               <span>لا نطلب اسمك، ولا رقمك الوظيفي، ولا رقم هاتفك. ولا يُحفظ مع إجابتك وقتها ولا نوع جهازك.</span>

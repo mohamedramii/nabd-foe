@@ -73,7 +73,7 @@ body { background: #14110d; }
 .nb-count { display: flex; flex-wrap: wrap; align-items: baseline; white-space: pre; color: var(--hi); font-weight: 700; font-size: 1rem; }
 .nb-count b { margin-inline-start: auto; color: var(--ivory); font-weight: 600; font-size: .9rem; }
 .nb-count span { color: var(--dim); font-weight: 500; }
-.nb-q { margin-top: 10px; font-family: var(--font-display); font-weight: 700; font-size: clamp(1.65rem, 4.2vw, 2.7rem); line-height: 1.5; text-wrap: balance; }
+.nb-q { margin-top: 10px; font-family: var(--font-sans); font-weight: 700; font-size: clamp(1.65rem, 4.2vw, 2.7rem); line-height: 1.5; text-wrap: balance; }
 .nb-hint { margin-top: 8px; color: var(--dim); font-size: 1rem; line-height: 1.8; }
 
 .nb-opts { display: grid; gap: 10px; margin-top: clamp(20px, 3.5vh, 34px); }

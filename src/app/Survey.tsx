@@ -99,7 +99,7 @@ export default function Survey() {
             ) : (
               <>
                 <button type="button" className="nb-btn" onClick={() => go(0)}>ابدأ الاستبيان</button>
-                <p className="nb-note">{ar(steps.length)} أسئلة قصيرة. لا تُعرض نتيجة لمجموعة أقل من {ar(10)}.</p>
+                {/* <p className="nb-note">{ar(steps.length)} أسئلة قصيرة. لا تُعرض نتيجة لمجموعة أقل من {ar(10)}.</p> */}
               </>
             )}
           </section>

@@ -91,7 +91,7 @@ export default function Survey() {
             </p>
             <div className="nb-private">
               <strong>بدون بيانات شخصية</strong>
-              <span>لا نطلب اسمك، ولا رقمك الوظيفي، ولا رقم هاتفك، ولا يُسجَّل نوع جهازك.</span>
+              <span>لا نطلب اسمك، ولا رقمك الوظيفي، ولا رقم هاتفك.</span>
             </div>
             <Pulse value={1} />
             {already ? (
